@@ -1,0 +1,24 @@
+#!/bin/sh
+# Bật: git config core.hooksPath .githooks
+# Chặn commit file .env, khoá bí mật, thư mục build; quét secret bằng gitleaks nếu đã cài.
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged" ] && exit 0
+
+blocked=$(printf '%s\n' "$staged" | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|\.p12$|\.jks$|(^|/)(target|dist|node_modules)/' | grep -v '\.env\.example$')
+if [ -n "$blocked" ]; then
+  echo "pre-commit: không được commit các file sau:" >&2
+  printf '  %s\n' $blocked >&2
+  exit 1
+fi
+
+if printf '%s\n' "$staged" | xargs grep -nEI '(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|sk-ant-[A-Za-z0-9_-]{20,})' -- 2>/dev/null; then
+  echo "pre-commit: phát hiện chuỗi giống secret ở trên." >&2
+  exit 1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner || exit 1
+fi
+
+exit 0

@@ -1,0 +1,8 @@
+# Caddy tự xin và gia hạn chứng chỉ Let's Encrypt cho {$DOMAIN}.
+# DOMAIN phải trỏ DNS về server và mở cổng 80, 443.
+# Chạy thử trên máy không có domain: DOMAIN=localhost (chứng chỉ tự ký).
+{$DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:80
+}

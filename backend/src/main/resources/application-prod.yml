@@ -1,0 +1,8 @@
+# Prod: mọi thông tin kết nối bắt buộc lấy từ biến môi trường, không có giá trị mặc định.
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC
+
+logging:
+  level:
+    root: INFO
