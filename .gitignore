@@ -9,6 +9,8 @@ node_modules/
 !.env.example
 *.pem
 *.key
+docs/CCAR-F-quiz-questions.md
+docs/Claude_Certified_Architect_Foundations_Questions.docx
 
 # Log
 logs/
