@@ -15,15 +15,16 @@ import java.util.Optional;
 @ConfigAutowireable
 public interface AttemptDao {
 
+    /** Chỉ trả về khi lượt làm bài thuộc ownerKey; của người khác coi như không tồn tại. */
     @Select
-    Optional<Attempt> selectById(Long id);
+    Optional<Attempt> selectById(Long id, String ownerKey);
 
     /** Khoá dòng attempt để các lệnh trả lời / nộp bài song song không ghi đè nhau. */
     @Select
-    Optional<Attempt> selectByIdForUpdate(Long id);
+    Optional<Attempt> selectByIdForUpdate(Long id, String ownerKey);
 
     @Select
-    List<AttemptRow> selectRecent(Long quizSetId, int limit);
+    List<AttemptRow> selectRecent(String ownerKey, Long quizSetId, int limit);
 
     @Insert
     int insert(Attempt attempt);

@@ -16,6 +16,7 @@ public class AttemptRow {
     private String quizSetTitle;
     private AttemptMode mode;
     private Integer totalQuestions;
+    private Integer timeLimitSeconds;
     private Integer answeredCount;
     private Integer correctCount;
     /** startedAt, submittedAt: giờ UTC. */

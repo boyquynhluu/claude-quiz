@@ -1,0 +1,148 @@
+name: Deploy
+
+# Tự chạy khi CI xanh trên main; hoặc chạy tay (Actions → Deploy → Run workflow):
+#   - để trống "tag": build và deploy commit hiện tại của main
+#   - điền "tag" (commit SHA của một lần deploy trước): KHÔNG build, chỉ deploy lại image đó (rollback)
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag (commit SHA) để deploy lại / rollback. Để trống = build commit hiện tại.
+        required: false
+        default: ''
+
+# Không huỷ giữa chừng một lần deploy; các lần sau xếp hàng chờ.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  APP_DIR: /opt/claude-quiz
+
+jobs:
+  build:
+    # Chỉ chạy khi CI thành công trên push vào main (không chạy cho PR từ fork)
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.tag == '' ||
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - id: meta
+        name: Tên image và tag
+        run: |
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.registry }}/claude-quiz-backend:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.registry }}/claude-quiz-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build & push web
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.registry }}/claude-quiz-web:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.registry }}/claude-quiz-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: build
+    # Chạy cả khi bỏ qua build (rollback bằng tag nhập tay)
+    if: >-
+      always() && (needs.build.result == 'success' ||
+      needs.build.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: infra
+
+      - name: Chuẩn bị SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ec2
+          chmod 600 ~/.ssh/ec2
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host ec2
+            HostName ${{ secrets.EC2_HOST }}
+            User ${{ secrets.EC2_USER }}
+            IdentityFile ~/.ssh/ec2
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          EOF
+
+      - name: Chép cấu hình và script lên EC2
+        run: |
+          scp -q infra/docker-compose.prod.yml infra/Caddyfile infra/.env.example \
+              infra/ec2/deploy.sh infra/ec2/backup.sh infra/ec2/restore.sh \
+              "ec2:${APP_DIR}/"
+
+      - name: Đăng nhập GHCR trên EC2 (token chỉ sống trong lần chạy này)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GH_TOKEN" | ssh ec2 "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+
+      - name: Deploy
+        env:
+          TAG: ${{ inputs.tag || needs.build.outputs.tag }}
+        run: |
+          # shellcheck disable=SC2029  # APP_DIR và TAG cố ý mở rộng ở runner rồi mới gửi sang EC2
+          ssh ec2 "cd ${APP_DIR} && bash deploy.sh '${TAG}'"
+
+      - name: Đăng xuất GHCR trên EC2
+        if: always()
+        run: ssh ec2 "docker logout ghcr.io" || true
+
+      - name: Kiểm tra từ internet
+        env:
+          DOMAIN: ${{ vars.APP_DOMAIN }}
+        run: |
+          if [ -z "$DOMAIN" ]; then echo "Chưa đặt biến APP_DOMAIN, bỏ qua."; exit 0; fi
+          for _ in $(seq 1 12); do
+            if curl -fsS "https://${DOMAIN}/api/health" | grep -q '"UP"'; then echo "OK: https://${DOMAIN}"; exit 0; fi
+            sleep 10
+          done
+          echo "Không truy cập được https://${DOMAIN}/api/health" >&2
+          exit 1

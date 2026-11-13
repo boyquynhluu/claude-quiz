@@ -1,22 +1,31 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { listAttempts, listQuizSets, startAttempt } from '../api/quiz.js';
+import { getStats, listAttempts, listQuizSets, startAttempt } from '../api/quiz.js';
 import { Badge, Button, Card, ErrorState, ProgressBar, Segmented, Skeleton, Toggle } from '../components/ui/index.jsx';
 import {
   IconArrowRight,
   IconBook,
   IconChart,
   IconChevronRight,
+  IconClock,
   IconLayers,
   IconTarget,
   IconTrophy,
   IconZap,
 } from '../components/ui/icons.jsx';
+import WeakPracticeButton from '../components/WeakPracticeButton.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useAsync } from '../hooks/useAsync.js';
-import { formatRelative, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
+import { formatRelative, isPastDeadline, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
 
 const COUNT_CHOICES = [10, 20, 30, 50];
+const TIME_CHOICES = [
+  { value: 'none', label: 'Không giới hạn' },
+  { value: 30, label: '30 phút' },
+  { value: 60, label: '60 phút' },
+  { value: 90, label: '90 phút' },
+  { value: 120, label: '120 phút' },
+];
 
 /** Màu nhấn xoay vòng cho từng bộ đề. */
 const ACCENTS = [
@@ -40,11 +49,11 @@ const MODES = [
   },
 ];
 
-function summarize(attempts) {
-  const done = attempts.filter((a) => a.submittedAt);
-  const answered = done.reduce((s, a) => s + a.totalQuestions, 0);
-  const correct = done.reduce((s, a) => s + a.correctCount, 0);
-  return { attempts: attempts.length, accuracy: answered ? percent(correct, answered) : null };
+/** Độ chính xác trên toàn bộ đáp án đã được chấm (không giới hạn 50 lượt như lịch sử). */
+function overallAccuracy(stats) {
+  const answered = stats.reduce((s, x) => s + x.answered, 0);
+  const correct = stats.reduce((s, x) => s + x.correct, 0);
+  return answered ? percent(correct, answered) : null;
 }
 
 function statsBySet(attempts) {
@@ -68,6 +77,7 @@ function StartForm({ quizSet }) {
   const [section, setSection] = useState('');
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(false);
+  const [timeLimit, setTimeLimit] = useState('none');
   const [submitting, setSubmitting] = useState(false);
 
   const countOptions = [
@@ -86,6 +96,7 @@ function StartForm({ quizSet }) {
         section: section || null,
         shuffleQuestions,
         shuffleOptions,
+        timeLimitMinutes: mode === 'EXAM' && timeLimit !== 'none' ? timeLimit : null,
       });
       navigate(`/attempts/${attempt.summary.id}`);
     } catch (err) {
@@ -136,6 +147,18 @@ function StartForm({ quizSet }) {
         <Segmented name="Số câu" options={countOptions} value={count} onChange={setCount} />
       </div>
 
+      {mode === 'EXAM' && (
+        <div className="animate-fade-in">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500 uppercase">
+            <IconClock className="h-3.5 w-3.5" /> Thời gian làm bài
+          </p>
+          <Segmented name="Thời gian làm bài" options={TIME_CHOICES} value={timeLimit} onChange={setTimeLimit} />
+          {timeLimit !== 'none' && (
+            <p className="mt-2 text-xs text-slate-500">Hết giờ bài sẽ tự nộp; đáp án chọn sau khi hết giờ không được tính.</p>
+          )}
+        </div>
+      )}
+
       {quizSet.sections.length > 1 && (
         <label className="block">
           <span className="mb-2 block text-xs font-bold tracking-wide text-slate-500 uppercase">Phần</span>
@@ -172,7 +195,7 @@ function StartForm({ quizSet }) {
   );
 }
 
-function QuizSetCard({ quizSet, index, stats }) {
+function QuizSetCard({ quizSet, index, stats, weakCount }) {
   const [open, setOpen] = useState(false);
   const accent = ACCENTS[index % ACCENTS.length];
 
@@ -197,14 +220,17 @@ function QuizSetCard({ quizSet, index, stats }) {
               )}
             </div>
           </div>
-          <Button
-            variant={open ? 'secondary' : 'primary'}
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="w-full sm:w-auto"
-          >
-            {open ? 'Thu gọn' : 'Làm bài'}
-          </Button>
+          <div className="flex flex-col gap-2 sm:items-end">
+            <Button
+              variant={open ? 'secondary' : 'primary'}
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              className="w-full sm:w-auto"
+            >
+              {open ? 'Thu gọn' : 'Làm bài'}
+            </Button>
+            <WeakPracticeButton quizSetId={quizSet.id} weakCount={weakCount} className="w-full sm:w-auto" />
+          </div>
         </div>
 
         {stats && (
@@ -229,16 +255,50 @@ function QuizSetCard({ quizSet, index, stats }) {
   );
 }
 
-function Hero({ quizSets, attempts }) {
+/** Nhắc bài đang làm dở gần nhất để vào lại nhanh. */
+function ResumeBanner({ attempts }) {
+  const pending = attempts?.find((a) => !a.submittedAt);
+  if (!pending) return null;
+  return (
+    <Card padded={false} className="animate-fade-in overflow-hidden border-amber-200 bg-linear-to-r from-amber-50 to-white">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+        <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-600 sm:grid">
+          <IconZap className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-sm font-bold text-slate-900">
+            {isPastDeadline(pending.deadline) ? 'Bài thi đã hết giờ, mở để nộp và xem kết quả' : 'Bạn đang làm dở một bài'}
+          </p>
+          <p className="truncate text-sm text-slate-600">
+            {pending.quizSetTitle} · {MODE_LABELS[pending.mode]} · bắt đầu {formatRelative(pending.startedAt)}
+          </p>
+          <div className="flex items-center gap-3">
+            <ProgressBar value={pending.answeredCount} max={pending.totalQuestions} tone="amber" className="h-1.5 max-w-xs flex-1" />
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              {pending.answeredCount}/{pending.totalQuestions} câu
+            </span>
+          </div>
+        </div>
+        <Link to={`/attempts/${pending.id}`} className="shrink-0">
+          <Button className="w-full sm:w-auto">
+            Tiếp tục làm bài <IconArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function Hero({ quizSets, attempts, stats }) {
   const total = quizSets?.reduce((s, q) => s + q.questionCount, 0);
-  const sum = attempts ? summarize(attempts) : null;
+  const accuracy = stats ? overallAccuracy(stats) : null;
   const items = [
     { icon: <IconBook className="h-5 w-5" />, label: 'Câu hỏi', value: total ?? '–' },
-    { icon: <IconChart className="h-5 w-5" />, label: 'Lượt đã làm', value: sum?.attempts ?? '–' },
+    { icon: <IconChart className="h-5 w-5" />, label: 'Lượt đã làm', value: attempts?.length ?? '–' },
     {
       icon: <IconTarget className="h-5 w-5" />,
       label: 'Độ chính xác',
-      value: sum?.accuracy != null ? `${sum.accuracy}%` : '–',
+      value: accuracy != null ? `${accuracy}%` : '–',
     },
   ];
   return (
@@ -312,11 +372,15 @@ function RecentAttempts({ attempts }) {
 export default function HomePage() {
   const sets = useAsync(listQuizSets, []);
   const attempts = useAsync(() => listAttempts(), []);
+  const stats = useAsync(getStats, []);
   const bySet = attempts.data ? statsBySet(attempts.data) : {};
+  const weakBySet = Object.fromEntries((stats.data ?? []).map((s) => [s.quizSetId, s.weakCount]));
 
   return (
     <div className="space-y-8">
-      <Hero quizSets={sets.data} attempts={attempts.data} />
+      <Hero quizSets={sets.data} attempts={attempts.data} stats={stats.data} />
+
+      <ResumeBanner attempts={attempts.data} />
 
       <section className="space-y-4">
         <h2 className="text-lg font-bold text-slate-900">Bộ đề</h2>
@@ -328,7 +392,7 @@ export default function HomePage() {
         )}
         {sets.error && <ErrorState error={sets.error} onRetry={sets.reload} />}
         {sets.data?.map((s, i) => (
-          <QuizSetCard key={s.id} quizSet={s} index={i} stats={bySet[s.id]} />
+          <QuizSetCard key={s.id} quizSet={s} index={i} stats={bySet[s.id]} weakCount={weakBySet[s.id]} />
         ))}
       </section>
 

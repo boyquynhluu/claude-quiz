@@ -15,8 +15,13 @@ public final class AttemptDtos {
     }
 
     /**
-     * Bắt đầu lượt làm bài. Nếu có {@code retryOfAttemptId} thì chỉ lấy các câu sai hoặc bỏ trống của lượt đó.
-     * {@code questionCount} = null nghĩa là lấy hết.
+     * Bắt đầu lượt làm bài. Nguồn câu hỏi (chọn tối đa một):
+     * <ul>
+     *   <li>{@code retryOfAttemptId}: các câu sai hoặc bỏ trống của lượt đó;</li>
+     *   <li>{@code weakOnly = true}: các câu "hay sai" — lần trả lời gần nhất (đã được chấm) bị sai;</li>
+     *   <li>mặc định: toàn bộ đề, lọc theo {@code section} nếu có.</li>
+     * </ul>
+     * {@code questionCount} = null nghĩa là lấy hết. {@code timeLimitMinutes} chỉ dùng với chế độ EXAM.
      */
     public record StartAttemptRequest(
             @NotNull(message = "Chưa chọn đề") Long quizSetId,
@@ -26,7 +31,10 @@ public final class AttemptDtos {
             Boolean shuffleQuestions,
             Boolean shuffleOptions,
             @Size(max = 255) String section,
-            Long retryOfAttemptId) {
+            Long retryOfAttemptId,
+            Boolean weakOnly,
+            @Min(value = 1, message = "Thời gian tối thiểu là 1 phút")
+            @Max(value = 300, message = "Thời gian tối đa là 300 phút") Integer timeLimitMinutes) {
     }
 
     public record AnswerRequest(
@@ -45,7 +53,7 @@ public final class AttemptDtos {
 
     public record AttemptSummary(Long id, Long quizSetId, String quizSetTitle, AttemptMode mode, int totalQuestions,
                                  int answeredCount, Integer correctCount, Instant startedAt,
-                                 Instant submittedAt) {
+                                 Instant submittedAt, Instant deadline) {
     }
 
     public record AttemptDetail(AttemptSummary summary, List<QuestionView> questions) {

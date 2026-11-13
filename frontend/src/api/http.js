@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getClientId } from '../utils/clientId.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
@@ -11,6 +12,12 @@ export class ApiError extends Error {
 }
 
 const client = axios.create({ baseURL: API_BASE_URL, timeout: 20000 });
+
+// Định danh ẩn danh: backend chỉ trả lượt làm bài thuộc định danh này
+client.interceptors.request.use((config) => {
+  config.headers['X-Client-Id'] = getClientId();
+  return config;
+});
 
 client.interceptors.response.use(
   (res) => res,

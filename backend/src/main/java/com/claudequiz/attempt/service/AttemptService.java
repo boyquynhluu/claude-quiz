@@ -42,6 +42,8 @@ import java.util.stream.Collectors;
 public class AttemptService {
 
     private static final int HISTORY_LIMIT = 50;
+    /** Cho phép đáp án gửi trễ vài giây so với hạn nộp (độ trễ mạng). */
+    private static final long DEADLINE_GRACE_SECONDS = 5;
 
     private final AttemptDao attemptDao;
     private final AttemptQuestionDao attemptQuestionDao;
@@ -52,14 +54,21 @@ public class AttemptService {
     private final Random random = new SecureRandom();
 
     @Transactional
-    public AttemptDetail start(StartAttemptRequest req) {
+    public AttemptDetail start(String ownerKey, StartAttemptRequest req) {
+        boolean weakOnly = Boolean.TRUE.equals(req.weakOnly());
+        if (weakOnly && req.retryOfAttemptId() != null) {
+            throw ApiException.badRequest("Chỉ chọn một nguồn câu hỏi: làm lại câu sai hoặc ôn câu hay sai");
+        }
+        if (req.timeLimitMinutes() != null && req.mode() != AttemptMode.EXAM) {
+            throw ApiException.badRequest("Giới hạn thời gian chỉ dùng cho chế độ thi thử");
+        }
         QuizSet set = quizSetService.get(req.quizSetId());
 
-        List<Long> questionIds = new ArrayList<>(pickQuestionIds(req));
+        List<Long> questionIds = new ArrayList<>(pickQuestionIds(ownerKey, req, weakOnly));
         if (questionIds.isEmpty()) {
             throw ApiException.badRequest(req.retryOfAttemptId() != null
                     ? "Lượt làm bài này không có câu sai nào để làm lại"
-                    : "Không có câu hỏi phù hợp");
+                    : weakOnly ? "Bạn chưa có câu nào hay sai trong phần này" : "Không có câu hỏi phù hợp");
         }
         if (Boolean.TRUE.equals(req.shuffleQuestions())) {
             Collections.shuffle(questionIds, random);
@@ -70,8 +79,10 @@ public class AttemptService {
 
         Attempt attempt = new Attempt();
         attempt.setQuizSetId(set.getId());
+        attempt.setOwnerKey(ownerKey);
         attempt.setMode(req.mode());
         attempt.setTotalQuestions(questionIds.size());
+        attempt.setTimeLimitSeconds(req.timeLimitMinutes() == null ? null : req.timeLimitMinutes() * 60);
         attempt.setStartedAt(LocalDateTime.now(clock));
         attemptDao.insert(attempt);
 
@@ -94,12 +105,15 @@ public class AttemptService {
         return buildDetail(attempt, set);
     }
 
-    private List<Long> pickQuestionIds(StartAttemptRequest req) {
+    private List<Long> pickQuestionIds(String ownerKey, StartAttemptRequest req, boolean weakOnly) {
+        String section = StringUtils.hasText(req.section()) ? req.section() : null;
+        if (weakOnly) {
+            return attemptQuestionDao.selectWeakQuestionIds(ownerKey, req.quizSetId(), section);
+        }
         if (req.retryOfAttemptId() == null) {
-            String section = StringUtils.hasText(req.section()) ? req.section() : null;
             return questionDao.selectIdsBySet(req.quizSetId(), section);
         }
-        Attempt source = findAttempt(req.retryOfAttemptId());
+        Attempt source = findAttempt(req.retryOfAttemptId(), ownerKey);
         if (!source.getQuizSetId().equals(req.quizSetId())) {
             throw ApiException.badRequest("Lượt làm bài gốc không thuộc đề này");
         }
@@ -110,23 +124,26 @@ public class AttemptService {
     }
 
     @Transactional(readOnly = true)
-    public AttemptDetail get(Long id) {
-        Attempt attempt = findAttempt(id);
+    public AttemptDetail get(String ownerKey, Long id) {
+        Attempt attempt = findAttempt(id, ownerKey);
         return buildDetail(attempt, quizSetService.get(attempt.getQuizSetId()));
     }
 
     @Transactional(readOnly = true)
-    public List<AttemptSummary> history(Long quizSetId) {
-        return attemptDao.selectRecent(quizSetId, HISTORY_LIMIT).stream().map(this::toSummary).toList();
+    public List<AttemptSummary> history(String ownerKey, Long quizSetId) {
+        return attemptDao.selectRecent(ownerKey, quizSetId, HISTORY_LIMIT).stream().map(this::toSummary).toList();
     }
 
     /** Lưu đáp án của một câu. Chế độ luyện tập trả về luôn kết quả và giải thích. */
     @Transactional
-    public QuestionView answer(Long attemptId, AnswerRequest req) {
-        Attempt attempt = attemptDao.selectByIdForUpdate(attemptId)
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy lượt làm bài"));
+    public QuestionView answer(String ownerKey, Long attemptId, AnswerRequest req) {
+        Attempt attempt = lockAttempt(attemptId, ownerKey);
         if (attempt.isSubmitted()) {
             throw ApiException.conflict("Bài đã nộp, không thể sửa đáp án");
+        }
+        LocalDateTime deadline = attempt.deadline();
+        if (deadline != null && LocalDateTime.now(clock).isAfter(deadline.plusSeconds(DEADLINE_GRACE_SECONDS))) {
+            throw ApiException.conflict("Đã hết giờ làm bài, đáp án không được ghi nhận. Hãy nộp bài");
         }
         AttemptQuestion row = attemptQuestionDao.selectByAttemptAndQuestion(attemptId, req.questionId())
                 .orElseThrow(() -> ApiException.badRequest("Câu hỏi không thuộc lượt làm bài này"));
@@ -146,9 +163,8 @@ public class AttemptService {
     }
 
     @Transactional
-    public AttemptDetail submit(Long attemptId) {
-        Attempt attempt = attemptDao.selectByIdForUpdate(attemptId)
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy lượt làm bài"));
+    public AttemptDetail submit(String ownerKey, Long attemptId) {
+        Attempt attempt = lockAttempt(attemptId, ownerKey);
         if (attempt.isSubmitted()) {
             throw ApiException.conflict("Bài này đã được nộp");
         }
@@ -158,8 +174,17 @@ public class AttemptService {
         return buildDetail(attempt, quizSetService.get(attempt.getQuizSetId()));
     }
 
-    private Attempt findAttempt(Long id) {
-        return attemptDao.selectById(id).orElseThrow(() -> ApiException.notFound("Không tìm thấy lượt làm bài"));
+    /** Lượt làm bài của người khác trả 404 như không tồn tại, để không dò được id. */
+    private Attempt findAttempt(Long id, String ownerKey) {
+        return attemptDao.selectById(id, ownerKey).orElseThrow(AttemptService::attemptNotFound);
+    }
+
+    private Attempt lockAttempt(Long id, String ownerKey) {
+        return attemptDao.selectByIdForUpdate(id, ownerKey).orElseThrow(AttemptService::attemptNotFound);
+    }
+
+    private static ApiException attemptNotFound() {
+        return ApiException.notFound("Không tìm thấy lượt làm bài");
     }
 
     private Map<Long, List<AnswerOption>> optionsByQuestion(List<Long> questionIds) {
@@ -183,7 +208,7 @@ public class AttemptService {
         int answered = (int) rows.stream().filter(r -> r.getSelectedOptionId() != null).count();
         AttemptSummary summary = new AttemptSummary(attempt.getId(), set.getId(), set.getTitle(), attempt.getMode(),
                 attempt.getTotalQuestions(), answered, attempt.getCorrectCount(), toInstant(attempt.getStartedAt()),
-                toInstant(attempt.getSubmittedAt()));
+                toInstant(attempt.getSubmittedAt()), toInstant(attempt.deadline()));
         return new AttemptDetail(summary, views);
     }
 
@@ -208,7 +233,8 @@ public class AttemptService {
     private AttemptSummary toSummary(AttemptRow r) {
         return new AttemptSummary(r.getId(), r.getQuizSetId(), r.getQuizSetTitle(), r.getMode(),
                 r.getTotalQuestions(), r.getAnsweredCount(), r.getCorrectCount(), toInstant(r.getStartedAt()),
-                toInstant(r.getSubmittedAt()));
+                toInstant(r.getSubmittedAt()),
+                r.getTimeLimitSeconds() == null ? null : toInstant(r.getStartedAt().plusSeconds(r.getTimeLimitSeconds())));
     }
 
     /** Cột DATETIME lưu giờ UTC (xem TimeConfig). */

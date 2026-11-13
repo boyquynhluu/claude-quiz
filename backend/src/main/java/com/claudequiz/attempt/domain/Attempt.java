@@ -19,8 +19,12 @@ public class Attempt {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long quizSetId;
+    /** Định danh ẩn danh của người làm bài (X-Client-Id). */
+    private String ownerKey;
     private AttemptMode mode;
     private Integer totalQuestions;
+    /** Giới hạn thời gian (giây), null = không giới hạn. Chỉ dùng cho EXAM. */
+    private Integer timeLimitSeconds;
     private Integer correctCount;
     /** startedAt, submittedAt: giờ UTC. */
     private LocalDateTime startedAt;
@@ -28,5 +32,10 @@ public class Attempt {
 
     public boolean isSubmitted() {
         return submittedAt != null;
+    }
+
+    /** Hạn nộp bài (giờ UTC), null nếu không giới hạn. */
+    public LocalDateTime deadline() {
+        return timeLimitSeconds == null ? null : startedAt.plusSeconds(timeLimitSeconds);
     }
 }

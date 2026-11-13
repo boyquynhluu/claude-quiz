@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { getAttempt, startAttempt } from '../api/quiz.js';
+import AttemptMissing from '../components/AttemptMissing.jsx';
 import QuestionCard from '../components/QuestionCard.jsx';
-import { Badge, Button, Card, EmptyState, ErrorState, ScoreRing, Segmented, Skeleton, StatTile } from '../components/ui/index.jsx';
+import ReportButton from '../components/ReportButton.jsx';
+import { Badge, Button, Card, EmptyState, ScoreRing, Segmented, Skeleton, StatTile } from '../components/ui/index.jsx';
 import { IconCheck, IconClock, IconHome, IconRetry, IconTarget, IconX } from '../components/ui/icons.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useAsync } from '../hooks/useAsync.js';
@@ -114,7 +116,12 @@ function Result({ attempt }) {
         ) : (
           shown.map((q) => (
             <Card key={q.questionId}>
-              <QuestionCard question={q} total={summary.totalQuestions} compact />
+              <QuestionCard
+                question={q}
+                total={summary.totalQuestions}
+                compact
+                headerAction={<ReportButton questionId={q.questionId} position={q.position} />}
+              />
             </Card>
           ))
         )}
@@ -138,7 +145,7 @@ export default function ResultPage() {
         </div>
       </div>
     );
-  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (error) return <AttemptMissing error={error} onRetry={reload} />;
   if (!data.summary.submittedAt) return <Navigate to={`/attempts/${id}`} replace />;
   return <Result attempt={data} />;
 }

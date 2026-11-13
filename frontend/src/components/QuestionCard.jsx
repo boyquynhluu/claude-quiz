@@ -48,19 +48,23 @@ function ResultBanner({ question }) {
 /**
  * Hiển thị một câu hỏi.
  * - onSelect: có thì cho chọn đáp án (khi làm bài); không có thì chỉ xem lại.
+ * - headerAction: nút phụ ở góc phải tiêu đề (ví dụ đánh dấu xem lại).
  */
-export default function QuestionCard({ question, total, onSelect, disabled = false, compact = false }) {
+export default function QuestionCard({ question, total, onSelect, disabled = false, compact = false, headerAction }) {
   const selectable = Boolean(onSelect) && !question.revealed && !disabled;
 
   return (
     <article className="space-y-5">
-      <header className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-baseline gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-bold text-white tabular-nums">
-          Câu {question.position}
-          {total ? <span className="text-xs font-medium text-white/60">/{total}</span> : null}
-        </span>
-        {question.section && <Badge>{question.section}</Badge>}
-        <span className="text-xs text-slate-400">#{question.questionNo} trong đề</span>
+      <header className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="inline-flex items-baseline gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-bold text-white tabular-nums">
+            Câu {question.position}
+            {total ? <span className="text-xs font-medium text-white/60">/{total}</span> : null}
+          </span>
+          {question.section && <Badge>{question.section}</Badge>}
+          <span className="text-xs text-slate-400">#{question.questionNo} trong đề</span>
+        </div>
+        {headerAction}
       </header>
 
       <p

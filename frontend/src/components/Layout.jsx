@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { getHealth } from '../api/quiz.js';
 import { useAsync } from '../hooks/useAsync.js';
-import { IconCheck, IconHistory, IconHome } from './ui/icons.jsx';
+import { IconChart, IconCheck, IconHistory, IconHome } from './ui/icons.jsx';
 
 const navClass = ({ isActive }) =>
   `inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${
@@ -25,13 +25,17 @@ export default function Layout() {
             </span>
           </NavLink>
           <nav className="flex gap-1" aria-label="Điều hướng chính">
-            <NavLink to="/" end className={navClass}>
+            <NavLink to="/" end className={navClass} aria-label="Đề thi">
               <IconHome className="h-4 w-4" />
-              <span>Đề thi</span>
+              <span className="hidden sm:inline">Đề thi</span>
             </NavLink>
-            <NavLink to="/history" className={navClass}>
+            <NavLink to="/stats" className={navClass} aria-label="Thống kê">
+              <IconChart className="h-4 w-4" />
+              <span className="hidden sm:inline">Thống kê</span>
+            </NavLink>
+            <NavLink to="/history" className={navClass} aria-label="Lịch sử">
               <IconHistory className="h-4 w-4" />
-              <span>Lịch sử</span>
+              <span className="hidden sm:inline">Lịch sử</span>
             </NavLink>
           </nav>
         </div>

@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listAttempts, listQuizSets } from '../api/quiz.js';
+import RecoveryCodeButton from '../components/RecoveryCodeButton.jsx';
 import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton, StatTile } from '../components/ui/index.jsx';
 import { IconChart, IconChevronRight, IconHistory, IconTarget, IconTrophy } from '../components/ui/icons.jsx';
 import { useAsync } from '../hooks/useAsync.js';
-import { formatDateTime, formatRelative, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
+import { getClientId } from '../utils/clientId.js';
+import { formatDateTime, formatRelative, isPastDeadline, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
 
 function ScoreCell({ attempt }) {
+  if (!attempt.submittedAt && isPastDeadline(attempt.deadline)) {
+    return <Badge tone="red">Hết giờ · chưa nộp</Badge>;
+  }
   if (!attempt.submittedAt) {
     return (
       <Badge tone="amber">
@@ -44,7 +49,13 @@ export default function HistoryPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Lịch sử làm bài</h1>
-          <p className="text-sm text-slate-500">50 lượt gần nhất</p>
+          <p className="text-sm text-slate-500">
+            50 lượt gần nhất của bạn · lưu theo trình duyệt này (mã{' '}
+            <code className="rounded bg-slate-100 px-1 font-mono text-xs text-slate-600">{getClientId().slice(0, 8)}</code>)
+          </p>
+          <div className="mt-2">
+            <RecoveryCodeButton />
+          </div>
         </div>
         <select
           value={quizSetId}
@@ -118,7 +129,7 @@ export default function HistoryPage() {
                       to={linkOf(a)}
                       className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand-600 hover:text-brand-700"
                     >
-                      {a.submittedAt ? 'Xem lại' : 'Làm tiếp'}
+                      {a.submittedAt ? 'Xem lại' : isPastDeadline(a.deadline) ? 'Nộp bài' : 'Làm tiếp'}
                       <IconChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
                     </Link>
                   </td>

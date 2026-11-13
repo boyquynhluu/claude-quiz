@@ -5,26 +5,32 @@ function cellClass(q, active) {
   return `${base} ${active ? 'outline-2 outline-offset-2 outline-slate-900 scale-105' : ''}`;
 }
 
-export default function QuestionNavigator({ questions, currentIndex, onJump }) {
+export default function QuestionNavigator({ questions, currentIndex, onJump, flags }) {
   return (
     <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-10 lg:grid-cols-6">
-      {questions.map((q, i) => (
-        <button
-          key={q.questionId}
-          type="button"
-          onClick={() => onJump(i)}
-          className={`aspect-square rounded-lg text-xs font-bold tabular-nums transition ${cellClass(q, i === currentIndex)}`}
-          aria-label={`Câu ${q.position}`}
-          aria-current={i === currentIndex ? 'step' : undefined}
-        >
-          {q.position}
-        </button>
-      ))}
+      {questions.map((q, i) => {
+        const flagged = flags?.has(q.questionId);
+        return (
+          <button
+            key={q.questionId}
+            type="button"
+            onClick={() => onJump(i)}
+            className={`relative aspect-square rounded-lg text-xs font-bold tabular-nums transition ${cellClass(q, i === currentIndex)}`}
+            aria-label={`Câu ${q.position}${flagged ? ', đã đánh dấu' : ''}`}
+            aria-current={i === currentIndex ? 'step' : undefined}
+          >
+            {q.position}
+            {flagged && (
+              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white bg-amber-400" />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export function NavigatorLegend({ practice }) {
+export function NavigatorLegend({ practice, hasFlags }) {
   const items = [
     ['bg-white ring-1 ring-inset ring-slate-300', 'Chưa làm'],
     ...(practice
@@ -33,6 +39,7 @@ export function NavigatorLegend({ practice }) {
           ['bg-rose-500', 'Sai'],
         ]
       : [['bg-brand-600', 'Đã chọn']]),
+    ...(hasFlags ? [['bg-amber-400 rounded-full', 'Đánh dấu']] : []),
   ];
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-500">

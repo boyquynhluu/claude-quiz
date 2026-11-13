@@ -14,4 +14,9 @@ export const listAttempts = (quizSetId) =>
 export const answerQuestion = (attemptId, questionId, optionId) =>
   request('put', `/api/attempts/${attemptId}/answers`, { data: { questionId, optionId } });
 
+export const getStats = () => request('get', '/api/stats');
+
+export const reportQuestion = (questionId, body) =>
+  request('post', `/api/questions/${questionId}/reports`, { data: body });
+
 export const submitAttempt = (attemptId) => request('post', `/api/attempts/${attemptId}/submit`);

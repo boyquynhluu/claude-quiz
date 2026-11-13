@@ -9,6 +9,15 @@ Web ôn tập trắc nghiệm cho 2 bộ đề trong `docs/`:
 
 Tính năng: chọn bộ đề, phần, số câu; chế độ **Luyện tập** (biết đúng sai và xem giải thích ngay) hoặc **Thi thử** (chấm khi nộp); xáo trộn câu và phương án; lưu tiến độ để làm tiếp; trang kết quả lọc câu sai hoặc bỏ trống; **làm lại câu sai**; lịch sử làm bài; phím tắt 1–4/A–D và ← →.
 
+Thêm:
+- **Ôn câu hay sai**: luyện riêng các câu có lần trả lời gần nhất bị sai.
+- **Thống kê theo phần**: độ phủ, độ chính xác từng chủ đề, chỉ ra phần yếu nhất.
+- **Thi thử có giới hạn giờ** (30/60/90/120 phút): hết giờ tự nộp, đáp án sau hạn không được tính.
+- **Đánh dấu câu xem lại** (phím F) và hộp thoại nộp bài liệt kê câu bỏ trống, câu đã đánh dấu.
+- **Báo lỗi câu hỏi** (đáp án sai, đề không rõ, lỗi chính tả).
+
+**Lịch sử gắn với trình duyệt**: mỗi trình duyệt có một mã ẩn danh, không cần đăng nhập. Đổi máy hoặc trình duyệt thì dùng **Mã khôi phục** ở trang Lịch sử để mang lịch sử theo. Ai có mã đều xem được lịch sử đó.
+
 ## Chạy nhanh bằng Docker
 
 ```bash
@@ -41,21 +50,17 @@ git config core.hooksPath .githooks
 git add .githooks/pre-commit && git update-index --chmod=+x .githooks/pre-commit
 ```
 
-## Triển khai
+## Triển khai (AWS EC2)
 
-Chép `infra/.env.example` thành `infra/.env`, điền `DOMAIN` và các mật khẩu. Trỏ DNS của domain về server và mở cổng 80, 443. Sau đó chạy:
+Push vào `main` → CI xanh → workflow **Deploy** build image lên GHCR rồi SSH vào EC2 chạy `deploy.sh` (backup DB → pull → up → chờ healthy). HTTPS do Caddy tự cấp.
 
-```bash
-docker compose -f infra/docker-compose.prod.yml --env-file infra/.env up -d --build
-```
+Hướng dẫn từng bước (tạo EC2, security group, domain, `.env`, GitHub Secrets, rollback, backup/restore): **[infra/ec2/README.md](infra/ec2/README.md)**.
 
-Caddy là cổng vào duy nhất: tự cấp và gia hạn chứng chỉ HTTPS (Let's Encrypt), rồi chuyển request vào nginx (`web`). MySQL và backend không mở cổng ra ngoài. Nginx giới hạn 10 request/giây cho mỗi IP với `/api/` (cho vượt tạm thời tới 30), vượt quá sẽ trả 429. Log của mỗi container giới hạn 5 × 10 MB.
-
-**Backup** trước mỗi lần deploy có migration mới:
+Thử cấu hình prod ngay trên máy (build tại chỗ, không cần GHCR):
 
 ```bash
-docker compose -f infra/docker-compose.prod.yml --env-file infra/.env exec -T mysql \
-  sh -c 'mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > backup-$(date +%F).sql
+cp infra/.env.example infra/.env   # điền mật khẩu, DOMAIN=localhost, IMAGE_REGISTRY=local, IMAGE_TAG=dev
+docker compose -f infra/docker-compose.prod.yml -f infra/docker-compose.build.yml --env-file infra/.env up -d --build
 ```
 
 ## Dữ liệu câu hỏi

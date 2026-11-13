@@ -1,3 +1,5 @@
+import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { IconAlert } from './icons.jsx';
 
 const BUTTON_VARIANTS = {
@@ -237,6 +239,66 @@ export function StatTile({ icon, label, value, tone = 'brand', sub }) {
         {sub && <span className="block text-xs text-slate-400">{sub}</span>}
       </span>
     </div>
+  );
+}
+
+/**
+ * Hộp thoại: đóng bằng Esc hoặc bấm nền, khoá cuộn trang, trả focus về chỗ cũ khi đóng.
+ * Trên điện thoại hiện dạng bottom sheet. Phần tử có `data-autofocus` nhận focus khi mở.
+ */
+export function Modal({ open, onClose, title, description, icon, children, footer }) {
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.activeElement;
+    const target = panelRef.current?.querySelector('[data-autofocus]') ?? panelRef.current;
+    target?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div className="absolute inset-0 animate-fade-in bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative max-h-[90vh] w-full animate-pop overflow-y-auto rounded-t-3xl bg-white p-6 shadow-lift outline-none sm:max-w-md sm:rounded-3xl"
+      >
+        <div className="flex items-start gap-4">
+          {icon && <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl">{icon}</span>}
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="text-lg font-extrabold text-slate-900">
+              {title}
+            </h2>
+            {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+          </div>
+        </div>
+        {children && <div className="mt-5">{children}</div>}
+        {footer && <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -38,6 +38,11 @@ export function formatDuration(from, to) {
   return `${s} giây`;
 }
 
+/** Đã quá hạn nộp chưa (deadline dạng ISO, null = không giới hạn). */
+export function isPastDeadline(deadline) {
+  return Boolean(deadline) && new Date(deadline).getTime() <= Date.now();
+}
+
 export function percent(correct, total) {
   return total > 0 ? Math.round((correct / total) * 100) : 0;
 }

@@ -119,6 +119,11 @@ export const IconAlert = (p) => (
     <path d="M12 9v4m0 4h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
   </Svg>
 );
+export const IconBookmark = ({ filled, ...p }) => (
+  <Svg {...p}>
+    <path d="M6 3h12v18l-6-4-6 4V3Z" fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+);
 export const IconGrid = (p) => (
   <Svg {...p}>
     <rect x="3" y="3" width="7" height="7" rx="1.5" />

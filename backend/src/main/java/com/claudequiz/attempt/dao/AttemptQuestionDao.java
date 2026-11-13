@@ -27,6 +27,13 @@ public interface AttemptQuestionDao {
     @Select
     int countCorrect(Long attemptId);
 
+    /**
+     * Câu "hay sai" của một người trong một bộ đề: lần trả lời gần nhất bị sai.
+     * Chỉ tính đáp án đã được chấm công khai (luyện tập, hoặc bài thi đã nộp) để không lộ kết quả bài thi đang làm.
+     */
+    @Select
+    List<Long> selectWeakQuestionIds(String ownerKey, Long quizSetId, String section);
+
     @BatchInsert
     int[] insert(List<AttemptQuestion> rows);
 
