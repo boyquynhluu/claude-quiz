@@ -112,9 +112,30 @@ jobs:
             ServerAliveInterval 30
           EOF
 
+      - name: Kiểm tra SSH và thư mục ứng dụng
+        run: |
+          if ! ssh -o ConnectTimeout=20 -o BatchMode=yes ec2 true; then
+            echo "::error::Không SSH được vào EC2. Chẩn đoán bên dưới (không in khoá):"
+            ssh -v -o ConnectTimeout=20 -o BatchMode=yes ec2 true 2>&1 \
+              | grep -E "Connecting to|Connection (established|refused|timed out|closed)|Host key verification|REMOTE HOST IDENTIFICATION|No ED25519 host key|Authentications that can continue|Offering public key|Permission denied|No route|Could not resolve" || true
+            cat <<'EOF'
+          Nguyên nhân thường gặp:
+            - "Connection timed out": security group chưa mở cổng 22 cho GitHub Actions (0.0.0.0/0)
+            - "Host key verification failed": EC2_KNOWN_HOSTS sai, hoặc ssh-keyscan dùng IP còn EC2_HOST là domain (hoặc ngược lại)
+            - "Permission denied (publickey)": EC2_SSH_KEY không khớp public key trong ~/.ssh/authorized_keys của EC2_USER
+          EOF
+            exit 1
+          fi
+          # shellcheck disable=SC2029  # APP_DIR cố ý mở rộng ở runner
+          if ! ssh ec2 "test -d ${APP_DIR} && test -w ${APP_DIR}"; then
+            echo "::error::Trên EC2 chưa có ${APP_DIR} hoặc user không ghi được. Chạy trên EC2: sudo bash bootstrap.sh"
+            exit 1
+          fi
+          echo "SSH OK, ${APP_DIR} ghi được."
+
       - name: Chép cấu hình và script lên EC2
         run: |
-          scp -q infra/docker-compose.prod.yml infra/Caddyfile infra/.env.example \
+          scp infra/docker-compose.prod.yml infra/Caddyfile infra/.env.example \
               infra/ec2/deploy.sh infra/ec2/backup.sh infra/ec2/restore.sh \
               "ec2:${APP_DIR}/"
 

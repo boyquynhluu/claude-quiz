@@ -124,6 +124,12 @@ export const IconBookmark = ({ filled, ...p }) => (
     <path d="M6 3h12v18l-6-4-6 4V3Z" fill={filled ? 'currentColor' : 'none'} />
   </Svg>
 );
+export const IconExternal = (p) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+  </Svg>
+);
 export const IconGrid = (p) => (
   <Svg {...p}>
     <rect x="3" y="3" width="7" height="7" rx="1.5" />

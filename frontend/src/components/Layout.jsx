@@ -1,7 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { getHealth } from '../api/quiz.js';
 import { useAsync } from '../hooks/useAsync.js';
-import { IconChart, IconCheck, IconHistory, IconHome } from './ui/icons.jsx';
+import { IconBook, IconChart, IconCheck, IconExternal, IconHistory, IconHome } from './ui/icons.jsx';
+
+/** Tài liệu học bên ngoài, mở tab mới để không mất bài đang làm. */
+const LEARN_URL = 'https://aicertguides.com/learn';
 
 const navClass = ({ isActive }) =>
   `inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition ${
@@ -37,6 +40,19 @@ export default function Layout() {
               <IconHistory className="h-4 w-4" />
               <span className="hidden sm:inline">Lịch sử</span>
             </NavLink>
+            <span className="mx-1 my-2 w-px bg-slate-200" aria-hidden="true" />
+            <a
+              href={LEARN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Tài liệu học (mở tab mới)"
+              title="Tài liệu học Claude Certified Architect (mở tab mới)"
+              className="inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 ring-inset transition hover:bg-brand-50"
+            >
+              <IconBook className="h-4 w-4" />
+              <span className="hidden sm:inline">Tài liệu học</span>
+              <IconExternal className="hidden h-3.5 w-3.5 opacity-60 sm:block" />
+            </a>
           </nav>
         </div>
       </header>
