@@ -25,6 +25,10 @@ pipeline {
       description: 'Chạy lint + build frontend trước khi deploy (máy Jenkins cần có Docker)')
     booleanParam(name: 'DEPLOY', defaultValue: true,
       description: 'Bỏ chọn để chỉ kiểm tra, không deploy')
+
+      // thêm mới
+    tring(name: 'BATCH_DATE', defaultValue: '', description: 'Ngày chạy batch, dạng yyyy-MM-dd')
+    choice(name: 'ENV_NAME', choices: ['prod', 'staging'], description: 'Môi trường')
   }
 
   environment {
@@ -91,6 +95,17 @@ REMOTE
           exit 1
         '''
       }
+    }
+
+    stage('Ví dụ') {                                  // ← Groovy (ngôn ngữ của Jenkins)
+        when { expression { params.DEPLOY } }           // ← Groovy: đọc bằng params.TÊN
+        steps {
+            echo "Ngày: ${params.BATCH_DATE}"             // ← Groovy
+            sh '''
+            echo "Ngày: $BATCH_DATE"                    // ← Shell (bash trên máy Jenkins): đọc bằng $TÊN
+            ./run-batch.sh "$BATCH_DATE"
+            '''
+        }
     }
   }
 
