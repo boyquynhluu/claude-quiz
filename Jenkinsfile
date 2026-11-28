@@ -25,9 +25,7 @@ pipeline {
       description: 'Chạy lint + build frontend trước khi deploy (máy Jenkins cần có Docker)')
     booleanParam(name: 'DEPLOY', defaultValue: true,
       description: 'Bỏ chọn để chỉ kiểm tra, không deploy')
-
-      // thêm mới
-    tring(name: 'BATCH_DATE', defaultValue: '', description: 'Ngày chạy batch, dạng yyyy-MM-dd')
+    string(name: 'BATCH_DATE', defaultValue: '', description: 'Ngày chạy batch, dạng yyyy-MM-dd')
     choice(name: 'ENV_NAME', choices: ['prod', 'staging'], description: 'Môi trường')
   }
 
@@ -97,15 +95,22 @@ REMOTE
       }
     }
 
-    stage('Ví dụ') {                                  // ← Groovy (ngôn ngữ của Jenkins)
-        when { expression { params.DEPLOY } }           // ← Groovy: đọc bằng params.TÊN
-        steps {
-            echo "Ngày: ${params.BATCH_DATE}"             // ← Groovy
-            sh '''
-            echo "Ngày: $BATCH_DATE"                    // ← Shell (bash trên máy Jenkins): đọc bằng $TÊN
-            ./run-batch.sh "$BATCH_DATE"
-            '''
-        }
+    // Ví dụ dùng parameter: chỉ chạy khi có nhập BATCH_DATE (build tự động do poll sẽ bỏ qua)
+    stage('Ví dụ parameter') {
+      when { expression { params.BATCH_DATE?.trim() as boolean } }   // Groovy: đọc bằng params.TÊN
+      steps {
+        echo "Groovy: ngày ${params.BATCH_DATE}, môi trường ${params.ENV_NAME}"
+        // Bên trong sh là lệnh shell: đọc bằng $TÊN, chú thích dùng dấu #
+        sh '''
+          # Kiểm tra định dạng trước khi dùng giá trị người dùng nhập
+          # (sh của Jenkins là /bin/sh = dash, không có [[ ]] nên dùng case)
+          case "$BATCH_DATE" in
+            [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+            *) echo "BATCH_DATE sai định dạng yyyy-MM-dd: $BATCH_DATE" >&2; exit 1 ;;
+          esac
+          echo "Shell: ngày $BATCH_DATE, môi trường $ENV_NAME"
+        '''
+      }
     }
   }
 
