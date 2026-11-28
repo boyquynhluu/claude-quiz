@@ -96,17 +96,29 @@ jobs:
 
       - name: Chuẩn bị SSH
         env:
-          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
         run: |
+          # Secret chưa khai báo thì GitHub thay bằng chuỗi rỗng, không báo lỗi: tự kiểm tra cho rõ.
+          missing=""
+          for name in EC2_HOST EC2_USER EC2_SSH_KEY EC2_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Secret rỗng hoặc chưa khai báo:${missing}"
+            echo "Khai báo ở Settings → Secrets and variables → Actions → tab Secrets (không phải tab Variables), đúng tên, viết hoa."
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/ec2
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2
           chmod 600 ~/.ssh/ec2
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
           cat > ~/.ssh/config <<EOF
           Host ec2
-            HostName ${{ secrets.EC2_HOST }}
-            User ${{ secrets.EC2_USER }}
+            HostName ${EC2_HOST}
+            User ${EC2_USER}
             IdentityFile ~/.ssh/ec2
             StrictHostKeyChecking yes
             ServerAliveInterval 30
