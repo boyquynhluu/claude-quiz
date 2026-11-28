@@ -31,7 +31,7 @@ pipeline {
     EC2_HOST = '13.251.79.22'
     EC2_USER = 'ubuntu'
     APP_DIR  = '/home/ubuntu/claude-quiz'          // nơi đã git clone trên EC2
-    DOMAIN   = 'vietnam-quiz.quanlychitieu.online'
+    DOMAIN   = 'claude-quiz.quanlychitieu.online'
   }
 
   stages {
