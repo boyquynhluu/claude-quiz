@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listAttempts, listQuizSets } from '../api/quiz.js';
-import RecoveryCodeButton from '../components/RecoveryCodeButton.jsx';
+import BackupButton from '../components/BackupButton.jsx';
 import { Badge, Button, Card, EmptyState, ErrorState, ProgressBar, Skeleton, StatTile } from '../components/ui/index.jsx';
 import { IconChart, IconChevronRight, IconHistory, IconTarget, IconTrophy } from '../components/ui/icons.jsx';
 import { useAsync } from '../hooks/useAsync.js';
-import { getClientId } from '../utils/clientId.js';
 import { formatDateTime, formatRelative, isPastDeadline, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
 
 function ScoreCell({ attempt }) {
@@ -50,11 +49,10 @@ export default function HistoryPage() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Lịch sử làm bài</h1>
           <p className="text-sm text-slate-500">
-            50 lượt gần nhất của bạn · lưu theo trình duyệt này (mã{' '}
-            <code className="rounded bg-slate-100 px-1 font-mono text-xs text-slate-600">{getClientId().slice(0, 8)}</code>)
+            50 lượt gần nhất · lưu trong trình duyệt này
           </p>
           <div className="mt-2">
-            <RecoveryCodeButton />
+            <BackupButton />
           </div>
         </div>
         <select

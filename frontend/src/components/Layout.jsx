@@ -1,6 +1,4 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { getHealth } from '../api/quiz.js';
-import { useAsync } from '../hooks/useAsync.js';
 import { IconBook, IconChart, IconCheck, IconExternal, IconHistory, IconHome } from './ui/icons.jsx';
 
 /** Tài liệu học bên ngoài, mở tab mới để không mất bài đang làm. */
@@ -12,8 +10,6 @@ const navClass = ({ isActive }) =>
   }`;
 
 export default function Layout() {
-  const health = useAsync(getHealth, []);
-
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md">
@@ -62,24 +58,9 @@ export default function Layout() {
       </main>
 
       <footer className="border-t border-slate-200/70 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 text-xs text-slate-400">
-          {health.loading && <span>Đang kiểm tra máy chủ...</span>}
-          {health.error && (
-            <span className="inline-flex items-center gap-1.5 text-rose-500">
-              <span className="h-2 w-2 rounded-full bg-rose-500" />
-              Máy chủ: {health.error.message}
-            </span>
-          )}
-          {health.data && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              Máy chủ hoạt động · {health.data.quizSets} bộ đề
-            </span>
-          )}
-        </div>
+        <p className="mx-auto max-w-6xl px-4 text-center text-xs text-slate-400">
+          Không cần đăng nhập · lịch sử làm bài lưu trong trình duyệt này (sao lưu ở trang Lịch sử)
+        </p>
       </footer>
     </div>
   );

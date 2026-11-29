@@ -1,13 +1,14 @@
-"""Đọc các file trắc nghiệm trong docs/ và sinh Flyway seed migration.
+"""Đọc các file trắc nghiệm trong docs/ và sinh dữ liệu đề thi cho frontend.
 
 Chạy:  python tools/import_docs.py
-Kết quả: backend/src/main/resources/db/migration/V2__seed_quiz_data.sql
+Kết quả: frontend/src/data/quiz-data.json (commit file này; docs/ không nằm trong repo)
 
 Hỗ trợ:
   - Markdown kiểu CCAR-F: "## Qn. ...", phương án "**A.** ...", đáp án đúng "**C. [✔]**",
     giải thích "> ..." sau từng phương án (Part 1) hoặc sau cả câu (Part 2).
   - DOCX: tiêu đề "Question n" (Heading), phương án "A. ...", đáp án đúng kết thúc bằng "[Correct]".
 """
+import json
 import re
 import sys
 import zipfile
@@ -16,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-OUT = ROOT / "backend/src/main/resources/db/migration/V2__seed_quiz_data.sql"
+OUT = ROOT / "frontend/src/data/quiz-data.json"
 
 SETS = [
     {
@@ -137,12 +138,6 @@ def validate(code, questions):
     return errors
 
 
-def sql_str(s):
-    if s is None:
-        return "NULL"
-    return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
-
-
 def join_text(parts):
     text = "\n\n".join(p.strip() for p in parts if p.strip())
     if "\n" not in text:
@@ -152,37 +147,37 @@ def join_text(parts):
 
 
 def main():
-    out = ["-- Sinh tự động bởi tools/import_docs.py từ thư mục docs/. KHÔNG sửa tay.",
-           "-- Cập nhật câu hỏi: tạo migration mới (V3__...) thay vì sửa file này sau khi đã chạy.",
-           ""]
+    sets = []
     all_errors = []
     for set_id, s in enumerate(SETS, start=1):
         path = DOCS / s["file"]
         qs = parse_md(path) if path.suffix == ".md" else parse_docx(path)
         all_errors += validate(s["code"], qs)
         print(f"{s['file']}: {len(qs)} câu")
-        out.append("INSERT INTO quiz_set (id, code, title, description, source_file) VALUES "
-                   f"({set_id}, {sql_str(s['code'])}, {sql_str(s['title'])}, {sql_str(s['description'])}, "
-                   f"{sql_str(s['file'])});")
-        for q in qs:
-            qid = set_id * 100000 + q["no"]
-            expl = "\n\n".join(q["explanation"]) or None
-            out.append("INSERT INTO question (id, quiz_set_id, question_no, section, content, explanation) VALUES "
-                       f"({qid}, {set_id}, {q['no']}, {sql_str(q['section'])}, {sql_str(join_text(q['text']))}, "
-                       f"{sql_str(expl)});")
-            rows = []
-            for i, o in enumerate(q["options"]):
-                oexpl = " ".join(o["explanation"]) or None
-                rows.append(f"({qid * 10 + i}, {qid}, {sql_str(o['label'])}, {i}, {sql_str(o['text'])}, "
-                            f"{1 if o['correct'] else 0}, {sql_str(oexpl)})")
-            out.append("INSERT INTO answer_option (id, question_id, label, sort_order, content, correct, explanation) "
-                       "VALUES\n  " + ",\n  ".join(rows) + ";")
-        out.append("")
+        sets.append({
+            "id": set_id,
+            "code": s["code"],
+            "title": s["title"],
+            "description": s["description"],
+            "questions": [{
+                "no": q["no"],
+                "section": q["section"],
+                "content": join_text(q["text"]),
+                "explanation": "\n\n".join(q["explanation"]) or None,
+                "options": [{
+                    "content": o["text"],
+                    "correct": bool(o["correct"]),
+                    "explanation": " ".join(o["explanation"]) or None,
+                } for o in q["options"]],
+            } for q in qs],
+        })
     if all_errors:
         print("\n".join(all_errors), file=sys.stderr)
         sys.exit(1)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("\n".join(out), encoding="utf-8", newline="\n")
+    # Gọn (không thụt lề) vì file được đóng gói vào bundle; sort_keys để diff ổn định giữa các lần sinh
+    OUT.write_text(json.dumps({"sets": sets}, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
+                   encoding="utf-8", newline="\n")
     print(f"Đã ghi {OUT.relative_to(ROOT)}")
 
 

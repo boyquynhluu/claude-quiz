@@ -1,9 +1,0 @@
-# Datasource thật do Testcontainers (@ServiceConnection) cung cấp; các giá trị dưới chỉ để placeholder có giá trị.
-spring:
-  datasource:
-    username: test
-    password: test
-
-logging:
-  level:
-    com.claudequiz: INFO

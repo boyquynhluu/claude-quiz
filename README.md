@@ -1,68 +1,66 @@
 # Claude Quiz
 
-Web ôn tập trắc nghiệm cho 2 bộ đề trong `docs/`:
+Web ôn tập trắc nghiệm cho 2 bộ đề Claude Certified Architect. Toàn bộ chạy trong trình duyệt, nên deploy được miễn phí lên Vercel. Không có backend, không có database, không cần đăng nhập.
 
 | Bộ đề | Nguồn | Số câu | Giải thích |
 |---|---|---|---|
 | CCAR-F — Claude Agent SDK Practice Quiz | `CCAR-F-quiz-questions.md` | 222 (162 luyện tập + 60 theo tình huống) | Có, cho từng phương án / từng câu |
 | Claude Certified Architect Foundations Questions | `Claude_Certified_Architect_Foundations_Questions.docx` | 175 | Không |
 
-Tính năng: chọn bộ đề, phần, số câu; chế độ **Luyện tập** (biết đúng sai và xem giải thích ngay) hoặc **Thi thử** (chấm khi nộp); xáo trộn câu và phương án; lưu tiến độ để làm tiếp; trang kết quả lọc câu sai hoặc bỏ trống; **làm lại câu sai**; lịch sử làm bài; phím tắt 1–4/A–D và ← →.
+## Tính năng
 
-Thêm:
-- **Ôn câu hay sai**: luyện riêng các câu có lần trả lời gần nhất bị sai.
-- **Thống kê theo phần**: độ phủ, độ chính xác từng chủ đề, chỉ ra phần yếu nhất.
-- **Thi thử có giới hạn giờ** (30/60/90/120 phút): hết giờ tự nộp, đáp án sau hạn không được tính.
-- **Đánh dấu câu xem lại** (phím F) và hộp thoại nộp bài liệt kê câu bỏ trống, câu đã đánh dấu.
-- **Báo lỗi câu hỏi** (đáp án sai, đề không rõ, lỗi chính tả).
+- **Chọn đề:** bộ đề, phần, số câu.
+- **Hai chế độ:**
+  - **Luyện tập:** biết đúng sai và xem giải thích ngay.
+  - **Thi thử:** chấm khi nộp. Có thể đặt giới hạn 30/60/90/120 phút; hết giờ thì tự nộp.
+- **Xáo trộn** câu hỏi và phương án.
+- **Làm tiếp:** tiến độ được lưu.
+- **Xem lại câu sai:** trang kết quả lọc câu sai hoặc bỏ trống, và có nút **làm lại câu sai**.
+- **Ôn câu hay sai:** câu có lần trả lời gần nhất bị sai.
+- **Thống kê theo phần:** độ phủ và độ chính xác của từng chủ đề.
+- **Đánh dấu câu xem lại:** phím F.
+- **Phím tắt:** 1–4 hoặc A–D để chọn, ← → để chuyển câu.
+- **Báo lỗi câu hỏi:** mở GitHub issue điền sẵn, cần tài khoản GitHub.
+- **Link "Tài liệu học"** trên header.
 
-**Lịch sử gắn với trình duyệt**: mỗi trình duyệt có một mã ẩn danh, không cần đăng nhập. Đổi máy hoặc trình duyệt thì dùng **Mã khôi phục** ở trang Lịch sử để mang lịch sử theo. Ai có mã đều xem được lịch sử đó.
-
-## Chạy nhanh bằng Docker
-
-```bash
-docker compose -f infra/docker-compose.dev.yml up -d --build
-```
-
-Mở http://localhost:8095
+**Dữ liệu lưu ở đâu:** lịch sử nằm trong `localStorage` của trình duyệt. Đổi máy hoặc xoá dữ liệu trình duyệt là mất. Ở trang **Lịch sử → Sao lưu / khôi phục** có thể tải file `.json` để chuyển lịch sử sang máy khác.
 
 ## Chạy khi phát triển
 
-Cần Java 21, Maven 3.8+, Node 20.19+ (hoặc 22.12+), Docker.
-
 ```bash
-docker compose -f infra/docker-compose.dev.yml up -d mysql
-cd backend && mvn spring-boot:run
-cd frontend && npm install && npm run dev     # http://localhost:5173
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+npm run lint && npm run build
 ```
 
-Kiểm tra:
+## Deploy lên Vercel (miễn phí)
+
+1. Đăng nhập https://vercel.com bằng GitHub, chọn **Add New → Project** rồi import repo `claude-quiz`.
+2. **Root Directory:** chọn `frontend`. Các cài đặt khác lấy từ `frontend/vercel.json`: Vite, `npm run build`, thư mục `dist`.
+3. Bấm **Deploy**.
+
+Từ lần đầu deploy trở đi:
+- mỗi lần push lên `main`, Vercel tự deploy bản production;
+- mỗi pull request có một link preview riêng.
+
+`vercel.json` còn cấu hình:
+- **SPA rewrite:** mở thẳng `/history` hay `/attempts/3` không bị 404;
+- **Header bảo mật:** `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`;
+- **Cache lâu dài** cho `/assets/`.
+
+**Gắn domain riêng (tuỳ chọn):** vào Project → Settings → Domains và thêm domain. Sau đó tạo bản ghi DNS theo hướng dẫn Vercel hiển thị (CNAME `cname.vercel-dns.com` cho subdomain).
+
+## Cập nhật bộ câu hỏi
+
+`docs/` không nằm trong repo. Đặt các file nguồn vào `docs/`, rồi chạy:
 
 ```bash
-cd backend && mvn verify                     # cần Docker (Testcontainers)
-cd frontend && npm run lint && npm run build
+python tools/import_docs.py      # ghi frontend/src/data/quiz-data.json
 ```
 
-Bật pre-commit hook một lần sau khi `git init`. Bước `chmod` cần thiết vì file tạo trên Windows được git ghi là không có quyền thực thi, nên hook sẽ không chạy trên Linux và macOS:
+Commit file JSON vừa sinh. Id câu hỏi cố định theo số thứ tự câu: `setId * 100000 + số câu`. Lịch sử cũ vẫn khớp khi sửa nội dung câu, nhưng sẽ hỏng nếu đánh số lại câu.
 
-```bash
-git config core.hooksPath .githooks
-git add .githooks/pre-commit && git update-index --chmod=+x .githooks/pre-commit
-```
+## Lưu ý
 
-## Triển khai (AWS EC2)
-
-Push vào `main` → CI xanh → workflow **Deploy** build image lên GHCR rồi SSH vào EC2 chạy `deploy.sh` (backup DB → pull → up → chờ healthy). HTTPS do Caddy tự cấp.
-
-Hướng dẫn từng bước (tạo EC2, security group, domain, `.env`, GitHub Secrets, rollback, backup/restore): **[infra/ec2/README.md](infra/ec2/README.md)**.
-
-Thử cấu hình prod ngay trên máy (build tại chỗ, không cần GHCR):
-
-```bash
-cp infra/.env.example infra/.env   # điền mật khẩu, DOMAIN=localhost, IMAGE_REGISTRY=local, IMAGE_TAG=dev
-docker compose -f infra/docker-compose.prod.yml -f infra/docker-compose.build.yml --env-file infra/.env up -d --build
-```
-
-## Dữ liệu câu hỏi
-
-`tools/import_docs.py` đọc `docs/` và sinh `backend/src/main/resources/db/migration/V2__seed_quiz_data.sql`. Script kiểm tra mỗi câu có ít nhất 2 phương án và đúng 1 đáp án đúng. Xem `CLAUDE.md` về cách cập nhật câu hỏi sau khi đã chạy migration.
+**Đáp án nằm trong bundle:** ai mở DevTools cũng xem được. Đây là công cụ tự ôn, không phải phòng thi.

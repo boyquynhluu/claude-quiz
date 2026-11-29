@@ -1,8 +1,0 @@
-# Override để build image ngay tại máy (thử cấu hình prod ở local, không cần GHCR):
-#   docker compose -f infra/docker-compose.prod.yml -f infra/docker-compose.build.yml --env-file infra/.env up -d --build
-# Trên EC2 KHÔNG dùng file này: server chỉ kéo image đã build sẵn.
-services:
-  backend:
-    build: ../backend
-  web:
-    build: ../frontend

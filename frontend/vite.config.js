@@ -4,8 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    proxy: { '/api': process.env.VITE_API_PROXY ?? 'http://localhost:8090' },
-  },
+  server: { port: 5173 },
+  // Chunk dữ liệu đề (~580 KB, ~145 KB gzip) được tải lười và cache lâu dài: không cần cảnh báo
+  build: { chunkSizeWarningLimit: 700 },
 });
