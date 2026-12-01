@@ -17,6 +17,7 @@ Web ôn tập trắc nghiệm cho 2 bộ đề Claude Certified Architect. Toàn
 - **Làm tiếp:** tiến độ được lưu.
 - **Xem lại câu sai:** trang kết quả lọc câu sai hoặc bỏ trống, và có nút **làm lại câu sai**.
 - **Ôn câu hay sai:** câu có lần trả lời gần nhất bị sai.
+- **Tra cứu đáp án:** tìm theo từ khoá trong câu hỏi/phương án hoặc theo số câu (`#15`), hiện đáp án đúng và giải thích; có chế độ che đáp án để tự kiểm tra.
 - **Thống kê theo phần:** độ phủ và độ chính xác của từng chủ đề.
 - **Đánh dấu câu xem lại:** phím F.
 - **Phím tắt:** 1–4 hoặc A–D để chọn, ← → để chuyển câu.

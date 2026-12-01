@@ -291,6 +291,89 @@ export async function submitAttempt(attemptId) {
   });
 }
 
+/* ---------- Tra cứu đáp án ---------- */
+
+const SEARCH_LIMIT = 30;
+
+/** Chữ thường, bỏ dấu (é → e, đ → d), gộp khoảng trắng: để "Tool Use" khớp "tool  use". */
+export function normalizeText(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Chỉ mục tìm kiếm, dựng một lần cho mỗi lần tải dữ liệu đề. */
+const searchIndexes = new WeakMap();
+function searchIndex(data) {
+  let index = searchIndexes.get(data);
+  if (!index) {
+    index = [...data.questionsById.values()].map((q) => ({
+      question: q,
+      content: normalizeText(q.content),
+      options: normalizeText(q.options.map((o) => o.content).join(' ')),
+    }));
+    searchIndexes.set(data, index);
+  }
+  return index;
+}
+
+/**
+ * Tìm câu hỏi theo từ khoá (mọi từ phải xuất hiện trong câu hỏi hoặc các phương án), hoặc theo số câu
+ * ("#15", "câu 15"). Trả về đáp án đúng và giải thích: đây là chế độ tra cứu, người dùng chủ động xem đáp án.
+ */
+export async function searchQuestions({ query, quizSetId } = {}) {
+  const data = await loadQuizData();
+  const q = normalizeText(query);
+  const setFilter = quizSetId == null || quizSetId === '' ? null : toId(quizSetId);
+  if (q.length < 2 && !/^#?\d+$/.test(q)) return { total: 0, results: [] };
+
+  const numberMatch = q.match(/^(?:#|cau\s*)(\d+)$/);
+  const tokens = q.split(' ').filter(Boolean);
+  const phrase = tokens.length > 1 ? q : null;
+
+  const scored = [];
+  for (const item of searchIndex(data)) {
+    const { question } = item;
+    if (setFilter != null && question.quizSetId !== setFilter) continue;
+    let score;
+    if (numberMatch) {
+      if (question.questionNo !== Number(numberMatch[1])) continue;
+      score = 100;
+    } else {
+      const inContent = tokens.filter((t) => item.content.includes(t)).length;
+      const inOptions = tokens.filter((t) => !item.content.includes(t) && item.options.includes(t)).length;
+      if (inContent + inOptions < tokens.length) continue;
+      score = inContent * 3 + inOptions;
+      if (phrase && item.content.includes(phrase)) score += 10;
+      else if (phrase && item.options.includes(phrase)) score += 5;
+    }
+    scored.push({ question, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.question.id - b.question.id);
+
+  const results = scored.slice(0, SEARCH_LIMIT).map(({ question }) => ({
+    questionId: question.id,
+    quizSetId: question.quizSetId,
+    quizSetTitle: data.setsById.get(question.quizSetId)?.title,
+    questionNo: question.questionNo,
+    section: question.section,
+    content: question.content,
+    explanation: question.explanation,
+    options: question.options.map((o, i) => ({
+      id: o.id,
+      label: String.fromCharCode(65 + i),
+      content: o.content,
+      correct: o.correct,
+      explanation: o.explanation,
+    })),
+  }));
+  return { total: scored.length, results };
+}
+
 /** Thống kê theo bộ đề và theo phần; chỉ tính câu đã được chấm công khai. */
 export async function getStats() {
   const data = await loadQuizData();

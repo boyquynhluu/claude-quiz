@@ -130,6 +130,12 @@ export const IconExternal = (p) => (
     <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   </Svg>
 );
+export const IconSearch = (p) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Svg>
+);
 export const IconGrid = (p) => (
   <Svg {...p}>
     <rect x="3" y="3" width="7" height="7" rx="1.5" />
