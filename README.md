@@ -1,10 +1,9 @@
 # Claude Quiz
 
-Web ôn tập trắc nghiệm cho 2 bộ đề Claude Certified Architect. Toàn bộ chạy trong trình duyệt, nên deploy được miễn phí lên Vercel. Không có backend, không có database, không cần đăng nhập.
+Web ôn tập trắc nghiệm cho bộ đề Claude Certified Architect Foundations. Toàn bộ chạy trong trình duyệt, nên deploy được miễn phí lên Vercel. Không có backend, không có database, không cần đăng nhập.
 
 | Bộ đề | Nguồn | Số câu | Giải thích |
 |---|---|---|---|
-| CCAR-F — Claude Agent SDK Practice Quiz | `CCAR-F-quiz-questions.md` | 222 (162 luyện tập + 60 theo tình huống) | Có, cho từng phương án / từng câu |
 | Claude Certified Architect Foundations Questions | `Claude_Certified_Architect_Foundations_Questions.docx` | 175 | Không |
 
 ## Tính năng

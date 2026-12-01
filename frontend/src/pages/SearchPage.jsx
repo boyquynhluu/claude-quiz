@@ -6,7 +6,7 @@ import { IconBulb, IconCheck, IconSearch } from '../components/ui/icons.jsx';
 import { useAsync } from '../hooks/useAsync.js';
 import { useDebouncedValue } from '../hooks/useDebouncedValue.js';
 
-const EXAMPLES = ['tool_use', 'subagent', 'CLAUDE.md', 'prompt caching', '#15'];
+const EXAMPLES = ['subagent', 'MCP', 'CLAUDE.md', 'system prompt', '#15'];
 
 /** Tô vàng các từ khoá trong đoạn văn (không phân biệt hoa thường). */
 function Highlight({ text, terms }) {
@@ -175,7 +175,7 @@ export default function SearchPage() {
               autoFocus
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Nhập từ khoá, ví dụ: tool_use, subagent..."
+              placeholder="Nhập từ khoá, ví dụ: subagent, MCP..."
               className="h-11 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-11 text-sm text-slate-800 shadow-sm focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 focus:outline-none"
             />
           </label>

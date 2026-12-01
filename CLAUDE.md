@@ -18,7 +18,7 @@ python tools/import_docs.py                    # sinh lại frontend/src/data/qu
   - `api/quiz.js`: "API" chạy trong trình duyệt, giữ chữ ký và dạng dữ liệu của backend cũ (`listQuizSets`, `startAttempt`, `getAttempt`, `listAttempts`, `answerQuestion`, `submitAttempt`, `getStats`), cộng `searchQuestions` cho trang Tra cứu (`/search`). Hàm async, ném `ApiError` có `status` kiểu HTTP (400/404/409) để trang xử lý như trước.
   - `api/quizData.js`: tải lười `data/quiz-data.json` (chunk riêng) và dựng chỉ mục. `api/store.js`: đọc/ghi `localStorage` (`claude-quiz.data.v1`), sao lưu/khôi phục file JSON.
   - `hooks/useAsync`, `context/ToastContext`, `components/ui`, `pages/`.
-- `tools/import_docs.py` — parser `.md` (CCAR-F) và `.docx`, chỉ dùng thư viện chuẩn Python, ghi `frontend/src/data/quiz-data.json`.
+- `tools/import_docs.py` — parser `.md` (định dạng CCAR-F) và `.docx`, chỉ dùng thư viện chuẩn Python, ghi `frontend/src/data/quiz-data.json`. Hiện chỉ còn bộ Foundations (`.docx`, id 2); bộ CCAR-F (id 1) đã gỡ.
 - CI: `.github/workflows/ci.yml` chỉ lint + build. Deploy do Vercel Git integration tự làm khi push (`main` → production, PR → preview).
 
 ## Quy ước và lưu ý
@@ -30,7 +30,7 @@ python tools/import_docs.py                    # sinh lại frontend/src/data/qu
 - **Giới hạn giờ:** `answerQuestion` chặn sau `deadline` + 5 giây (409); `Countdown` tự nộp khi hết giờ, kể cả khi mở lại bài đã quá hạn. Nộp sau hạn vẫn được.
 - PRACTICE: mỗi câu trả lời 1 lần (lần 2 → 409). EXAM: đổi đáp án tuỳ ý cho tới khi nộp.
 - Thứ tự phương án của mỗi lượt lưu trong `optionOrder`; nhãn A/B/C/D đánh theo vị trí hiển thị. Giải thích trong file `.md` đôi khi nhắc chữ cái gốc ("unlike A ...") → mặc định không xáo phương án.
-- **Id cố định:** `question.id = setId*100000 + questionNo`, `option.id = questionId*10 + thứ tự`. Lịch sử trong `localStorage` và file sao lưu tham chiếu các id này: sửa nội dung câu thì được, **không đánh số lại câu hay đổi thứ tự phương án** của câu đã có (sẽ làm sai lịch sử cũ). Thêm bộ đề mới: thêm vào cuối `SETS` trong `tools/import_docs.py`.
+- **Id cố định:** `question.id = setId*100000 + questionNo`, `option.id = questionId*10 + thứ tự`. Lịch sử trong `localStorage` và file sao lưu tham chiếu các id này: sửa nội dung câu thì được, **không đánh số lại câu hay đổi thứ tự phương án** của câu đã có (sẽ làm sai lịch sử cũ). Mỗi mục trong `SETS` có `id` cố định: thêm bộ đề mới dùng id chưa từng dùng (≥ 3), gỡ bộ đề thì xoá mục, không đánh lại id các bộ còn lại. Lượt làm bài của bộ đã gỡ được ẩn khỏi Lịch sử và mở ra thì báo 404, nhưng vẫn nằm trong `localStorage` và file sao lưu.
 - Đổi cấu trúc dữ liệu trong `localStorage`: tăng `VERSION` trong `api/store.js` và viết bước chuyển đổi, đừng làm mất lịch sử người dùng.
 - Đánh dấu câu xem lại: `hooks/useFlags` (`claude-quiz.flags.<attemptId>`), được gộp vào file sao lưu.
 - Báo lỗi câu hỏi: mở GitHub issue điền sẵn (`components/ReportButton.jsx`, hằng `ISSUE_URL`). Không có kho lưu báo lỗi riêng.

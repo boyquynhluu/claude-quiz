@@ -19,14 +19,12 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 OUT = ROOT / "frontend/src/data/quiz-data.json"
 
+# "id" cố định, KHÔNG đánh lại khi thêm/bớt bộ đề: id câu hỏi = id bộ * 100000 + số câu, và lịch sử
+# làm bài trong localStorage của người dùng tham chiếu các id này. Id đã dùng: 1 (CCAR-F, đã gỡ), 2.
+# Bộ đề mới dùng id lớn nhất đã từng dùng + 1.
 SETS = [
     {
-        "code": "ccar-f-md",
-        "title": "CCAR-F — Claude Agent SDK Practice Quiz",
-        "description": "162 câu luyện tập có giải thích từng phương án và 60 câu theo tình huống.",
-        "file": "CCAR-F-quiz-questions.md",
-    },
-    {
+        "id": 2,
         "code": "cca-foundations-docx",
         "title": "Claude Certified Architect Foundations Questions",
         "description": "Bộ câu hỏi Foundations, chỉ có đáp án, không kèm giải thích.",
@@ -149,7 +147,8 @@ def join_text(parts):
 def main():
     sets = []
     all_errors = []
-    for set_id, s in enumerate(SETS, start=1):
+    for s in SETS:
+        set_id = s["id"]
         path = DOCS / s["file"]
         qs = parse_md(path) if path.suffix == ".md" else parse_docx(path)
         all_errors += validate(s["code"], qs)

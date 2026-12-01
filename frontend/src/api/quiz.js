@@ -241,14 +241,18 @@ export async function startAttempt(body = {}) {
 
 export async function getAttempt(id) {
   const data = await loadQuizData();
-  return toDetail(findAttempt(readStore(), id), data);
+  const attempt = findAttempt(readStore(), id);
+  // Bộ đề đã gỡ khỏi app (ví dụ CCAR-F, id 1): coi như không tìm thấy thay vì hiện bài rỗng
+  if (!data.setsById.has(attempt.quizSetId)) throw notFound('Bộ đề của lượt làm bài này không còn trong ứng dụng');
+  return toDetail(attempt, data);
 }
 
 export async function listAttempts(quizSetId) {
   const data = await loadQuizData();
   const filterId = quizSetId == null || quizSetId === '' ? null : toId(quizSetId);
   return readStore()
-    .attempts.filter((a) => filterId == null || a.quizSetId === filterId)
+    .attempts.filter((a) => data.setsById.has(a.quizSetId)) // ẩn lượt của bộ đề đã gỡ (vẫn giữ trong dữ liệu)
+    .filter((a) => filterId == null || a.quizSetId === filterId)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id - a.id)
     .slice(0, HISTORY_LIMIT)
     .map((a) => toSummary(a, data.setsById.get(a.quizSetId)));
