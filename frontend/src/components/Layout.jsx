@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { IconBook, IconChart, IconCheck, IconExternal, IconHistory, IconHome, IconSearch } from './ui/icons.jsx';
+import { IconBook, IconChart, IconCheck, IconExternal, IconHistory, IconHome, IconList, IconSearch } from './ui/icons.jsx';
 
 /** Tài liệu học bên ngoài, mở tab mới để không mất bài đang làm. */
 const LEARN_URL = 'https://aicertguides.com/learn';
@@ -31,6 +31,10 @@ export default function Layout() {
             <NavLink to="/search" className={navClass} aria-label="Tra cứu">
               <IconSearch className="h-4 w-4" />
               <span className="hidden sm:inline">Tra cứu</span>
+            </NavLink>
+            <NavLink to="/study" className={navClass} aria-label="Học thuộc">
+              <IconList className="h-4 w-4" />
+              <span className="hidden sm:inline">Học thuộc</span>
             </NavLink>
             <NavLink to="/stats" className={navClass} aria-label="Thống kê">
               <IconChart className="h-4 w-4" />

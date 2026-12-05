@@ -15,7 +15,7 @@ python tools/import_docs.py                    # sinh lại frontend/src/data/qu
 ## Cấu trúc
 
 - `frontend/` — React 19 + Vite 8 + Tailwind 4 (JS, không TS). `vercel.json` (SPA rewrite, header bảo mật, cache `/assets/`).
-  - `api/quiz.js`: "API" chạy trong trình duyệt, giữ chữ ký và dạng dữ liệu của backend cũ (`listQuizSets`, `startAttempt`, `getAttempt`, `listAttempts`, `answerQuestion`, `submitAttempt`, `getStats`), cộng `searchQuestions` cho trang Tra cứu (`/search`). Hàm async, ném `ApiError` có `status` kiểu HTTP (400/404/409) để trang xử lý như trước.
+  - `api/quiz.js`: "API" chạy trong trình duyệt, giữ chữ ký và dạng dữ liệu của backend cũ (`listQuizSets`, `startAttempt`, `getAttempt`, `listAttempts`, `answerQuestion`, `submitAttempt`, `getStats`), cộng `searchQuestions` cho trang Tra cứu (`/search`) và `listStudyQuestions` cho trang Học thuộc (`/study`). Hàm async, ném `ApiError` có `status` kiểu HTTP (400/404/409) để trang xử lý như trước.
   - `api/quizData.js`: tải lười `data/quiz-data.json` (chunk riêng) và dựng chỉ mục. `api/store.js`: đọc/ghi `localStorage` (`claude-quiz.data.v1`), sao lưu/khôi phục file JSON.
   - `hooks/useAsync`, `context/ToastContext`, `components/ui`, `pages/`.
 - `tools/import_docs.py` — parser `.md` (định dạng CCAR-F) và `.docx`, chỉ dùng thư viện chuẩn Python, ghi `frontend/src/data/quiz-data.json`. Hiện chỉ còn bộ Foundations (`.docx`, id 2); bộ CCAR-F (id 1) đã gỡ.
@@ -23,7 +23,7 @@ python tools/import_docs.py                    # sinh lại frontend/src/data/qu
 
 ## Quy ước và lưu ý
 
-- **Chỉ hiển thị đáp án khi được phép:** `option.correct/explanation` chỉ điền khi câu `revealed` (đã nộp, hoặc PRACTICE và câu đã trả lời). Dữ liệu vẫn nằm trong bundle, nên đây là trải nghiệm học chứ không chống gian lận; giữ quy tắc này khi sửa `api/quiz.js`. Ngoại lệ có chủ ý: `searchQuestions` (trang Tra cứu) luôn trả đáp án và giải thích vì người dùng chủ động tra; trang có tuỳ chọn "Che đáp án".
+- **Chỉ hiển thị đáp án khi được phép:** `option.correct/explanation` chỉ điền khi câu `revealed` (đã nộp, hoặc PRACTICE và câu đã trả lời). Dữ liệu vẫn nằm trong bundle, nên đây là trải nghiệm học chứ không chống gian lận; giữ quy tắc này khi sửa `api/quiz.js`. Ngoại lệ có chủ ý: `searchQuestions` (trang Tra cứu) và `listStudyQuestions` (trang Học thuộc, liệt kê mọi câu của một bộ kèm đáp án đúng) luôn trả đáp án và giải thích vì người dùng chủ động xem; cả hai trang có tuỳ chọn "Che đáp án".
 - **Tra cứu:** không phân biệt hoa thường/dấu (`normalizeText`); mọi từ phải xuất hiện trong câu hỏi hoặc phương án, ưu tiên khớp trong câu hỏi và khớp nguyên cụm; `#15` / `câu 15` tìm theo số câu; tối đa 30 kết quả. Từ khoá và bộ đề lưu trên URL (`?q=&set=`).
 - **"Đã được chấm công khai"** = câu PRACTICE đã trả lời, hoặc câu của bài EXAM đã nộp. Thống kê và "câu hay sai" chỉ tính loại này (`isGraded` trong `api/quiz.js`).
 - **Câu hay sai** = câu có lần trả lời gần nhất (thứ tự: id lượt làm bài, rồi vị trí câu) bị sai; làm đúng lại thì câu rời danh sách.

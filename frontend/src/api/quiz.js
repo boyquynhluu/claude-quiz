@@ -359,7 +359,13 @@ export async function searchQuestions({ query, quizSetId } = {}) {
   }
   scored.sort((a, b) => b.score - a.score || a.question.id - b.question.id);
 
-  const results = scored.slice(0, SEARCH_LIMIT).map(({ question }) => ({
+  const results = scored.slice(0, SEARCH_LIMIT).map(({ question }) => toAnswerView(data, question));
+  return { total: scored.length, results };
+}
+
+/** Câu hỏi kèm đáp án và giải thích, cho các trang người dùng chủ động xem đáp án (Tra cứu, Học thuộc). */
+function toAnswerView(data, question) {
+  return {
     questionId: question.id,
     quizSetId: question.quizSetId,
     quizSetTitle: data.setsById.get(question.quizSetId)?.title,
@@ -374,8 +380,18 @@ export async function searchQuestions({ query, quizSetId } = {}) {
       correct: o.correct,
       explanation: o.explanation,
     })),
-  }));
-  return { total: scored.length, results };
+  };
+}
+
+/**
+ * Toàn bộ câu của một bộ đề (mặc định: bộ đầu tiên) theo số câu, kèm đáp án: trang Học thuộc.
+ * Bộ đề không tồn tại → 404.
+ */
+export async function listStudyQuestions(quizSetId) {
+  const data = await loadQuizData();
+  const set = quizSetId == null || quizSetId === '' ? data.sets[0] : data.setsById.get(toId(quizSetId));
+  if (!set) throw notFound('Không tìm thấy đề trắc nghiệm');
+  return { quizSetId: set.id, questions: set.questions.map((q) => toAnswerView(data, q)) };
 }
 
 /** Thống kê theo bộ đề và theo phần; chỉ tính câu đã được chấm công khai. */

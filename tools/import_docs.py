@@ -29,6 +29,8 @@ SETS = [
         "title": "Claude Certified Architect Foundations Questions",
         "description": "Bộ câu hỏi Foundations, chỉ có đáp án, không kèm giải thích.",
         "file": "Claude_Certified_Architect_Foundations_Questions.docx",
+        # Sửa đáp án sai trong file gốc: số câu -> chữ cái phương án đúng (theo thứ tự trong file)
+        "answer_fixes": {88: "C"},
     },
 ]
 
@@ -124,6 +126,16 @@ def parse_docx(path):
     return questions
 
 
+def apply_answer_fixes(code, questions, fixes):
+    by_no = {q["no"]: q for q in questions}
+    for no, label in fixes.items():
+        q = by_no.get(no)
+        if q is None or not any(o["label"] == label for o in q["options"]):
+            sys.exit(f"{code}: answer_fixes không khớp Q{no} {label}")
+        for o in q["options"]:
+            o["correct"] = o["label"] == label
+
+
 def validate(code, questions):
     errors = []
     for q in questions:
@@ -151,6 +163,7 @@ def main():
         set_id = s["id"]
         path = DOCS / s["file"]
         qs = parse_md(path) if path.suffix == ".md" else parse_docx(path)
+        apply_answer_fixes(s["code"], qs, s.get("answer_fixes", {}))
         all_errors += validate(s["code"], qs)
         print(f"{s['file']}: {len(qs)} câu")
         sets.append({
