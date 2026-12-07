@@ -143,6 +143,7 @@ export async function listQuizSets() {
     title: s.title,
     description: s.description,
     questionCount: s.questions.length,
+    maxQuestionNo: s.questions.at(-1)?.questionNo ?? 0,
     hasExplanations: s.questions.some((q) => q.explanation || q.options.some((o) => o.explanation)),
     // các phần theo thứ tự xuất hiện (questions đã sắp theo số câu)
     sections: [...new Set(s.questions.map((q) => q.section).filter(Boolean))],
@@ -156,6 +157,13 @@ function validateStart(body) {
   const count = body.questionCount;
   if (count != null && (!Number.isInteger(count) || count < 1 || count > 1000)) {
     fieldErrors.questionCount = 'Số câu phải từ 1 đến 1000';
+  }
+  const nos = body.questionNos;
+  if (
+    nos != null &&
+    (!Array.isArray(nos) || nos.length === 0 || nos.length > 1000 || !nos.every((n) => Number.isInteger(n) && n > 0))
+  ) {
+    fieldErrors.questionNos = 'Danh sách câu không hợp lệ';
   }
   const minutes = body.timeLimitMinutes;
   if (minutes != null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 300)) {
@@ -177,7 +185,8 @@ function validateStart(body) {
 
 function pickQuestionIds(store, set, body) {
   const section = body.section?.trim() ? body.section : null;
-  const inSection = (q) => section == null || q.section === section;
+  const nos = body.questionNos != null ? new Set(body.questionNos) : null;
+  const inSection = (q) => (section == null || q.section === section) && (nos == null || nos.has(q.questionNo));
 
   if (body.weakOnly) {
     const latest = latestResults(store);
@@ -208,7 +217,9 @@ export async function startAttempt(body = {}) {
           ? 'Lượt làm bài này không có câu sai nào để làm lại'
           : body.weakOnly
             ? 'Bạn chưa có câu nào hay sai trong phần này'
-            : 'Không có câu hỏi phù hợp',
+            : body.questionNos != null
+              ? 'Không có câu nào trong các số câu đã chọn'
+              : 'Không có câu hỏi phù hợp',
       );
     }
     if (body.shuffleQuestions) ids = shuffle(ids);

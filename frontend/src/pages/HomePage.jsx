@@ -16,6 +16,7 @@ import {
 import WeakPracticeButton from '../components/WeakPracticeButton.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useAsync } from '../hooks/useAsync.js';
+import { parseQuestionRange } from '../utils/questionRange.js';
 import { formatRelative, isPastDeadline, MODE_LABELS, percent, scoreTone } from '../utils/format.js';
 
 const COUNT_CHOICES = [10, 20, 30, 50];
@@ -75,24 +76,34 @@ function StartForm({ quizSet }) {
   const [mode, setMode] = useState('PRACTICE');
   const [count, setCount] = useState(Math.min(20, quizSet.questionCount));
   const [section, setSection] = useState('');
+  const [rangeText, setRangeText] = useState('');
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(false);
   const [timeLimit, setTimeLimit] = useState('none');
   const [submitting, setSubmitting] = useState(false);
 
+  const range = parseQuestionRange(rangeText, quizSet.maxQuestionNo);
+  // Số câu có thể lấy: theo khoảng đã chọn (nếu có), nếu không thì cả bộ đề
+  const available = range.nos ? range.nos.length : quizSet.questionCount;
   const countOptions = [
-    ...COUNT_CHOICES.filter((n) => n < quizSet.questionCount).map((n) => ({ value: n, label: `${n} câu` })),
-    { value: 'all', label: 'Tất cả', count: quizSet.questionCount },
+    ...COUNT_CHOICES.filter((n) => n < available).map((n) => ({ value: n, label: `${n} câu` })),
+    { value: 'all', label: 'Tất cả', count: available },
   ];
+  const effectiveCount = count !== 'all' && count < available ? count : 'all';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (range.error) {
+      toast.error(range.error);
+      return;
+    }
     setSubmitting(true);
     try {
       const attempt = await startAttempt({
         quizSetId: quizSet.id,
         mode,
-        questionCount: count === 'all' ? null : count,
+        questionCount: effectiveCount === 'all' ? null : effectiveCount,
+        questionNos: range.nos,
         section: section || null,
         shuffleQuestions,
         shuffleOptions,
@@ -142,9 +153,30 @@ function StartForm({ quizSet }) {
         </div>
       </fieldset>
 
+      <label className="block">
+        <span className="mb-2 block text-xs font-bold tracking-wide text-slate-500 uppercase">Chọn câu</span>
+        <input
+          type="text"
+          inputMode="text"
+          value={rangeText}
+          onChange={(e) => setRangeText(e.target.value)}
+          placeholder={`Ví dụ: 1-20 hoặc 1-20, 35, 50-60 · để trống = cả ${quizSet.questionCount} câu`}
+          aria-invalid={Boolean(range.error)}
+          aria-describedby={`range-hint-${quizSet.id}`}
+          className={`h-10 w-full rounded-xl border bg-white px-3 text-sm text-slate-800 shadow-sm focus:ring-4 focus:outline-none ${
+            range.error
+              ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-500/10'
+              : 'border-slate-200 focus:border-brand-400 focus:ring-brand-500/10'
+          }`}
+        />
+        <span id={`range-hint-${quizSet.id}`} className={`mt-1.5 block text-xs ${range.error ? 'text-rose-600' : 'text-slate-500'}`}>
+          {range.error ?? (range.nos ? `Đã chọn ${range.nos.length} câu` : `Lấy từ cả ${quizSet.questionCount} câu của bộ đề`)}
+        </span>
+      </label>
+
       <div>
         <p className="mb-2 text-xs font-bold tracking-wide text-slate-500 uppercase">Số câu</p>
-        <Segmented name="Số câu" options={countOptions} value={count} onChange={setCount} />
+        <Segmented name="Số câu" options={countOptions} value={effectiveCount} onChange={setCount} />
       </div>
 
       {mode === 'EXAM' && (
